@@ -207,6 +207,10 @@ static void DBP_FreePageFaultWipe()
 }
 #endif
 
+#ifdef C_DBP_CUSTOMTIMING
+bool DBP_NormalLoopDoTick = false;
+#endif
+
 static Bitu Normal_Loop(void) {
 	Bits ret;
 	while (1) {
@@ -225,9 +229,8 @@ static Bitu Normal_Loop(void) {
 #endif
 		} else {
 #ifdef C_DBP_CUSTOMTIMING
-			static bool doTick;
-			if (doTick) {doTick=false;TIMER_AddTick();}
-			else {doTick=true;GFX_Events();return 0;}
+			if (DBP_NormalLoopDoTick) {DBP_NormalLoopDoTick=false;TIMER_AddTick();}
+			else {DBP_NormalLoopDoTick=true;GFX_Events();return 0;}
 #else
 			GFX_Events();
 			if (ticksRemain>0) {

@@ -519,11 +519,20 @@ static Bitu INT11_Handler(void) {
 
 static void BIOS_HostTimeSync() {
 	Bit32u milli = 0;
+	struct tm *loctime;
+	if (C_DBP_DETERMINISTIC_MODE) {
+		// seed the clock from the fixed time
+		void CMOS_SeedEpochFromHost(); Bit64s CMOS_GetEmulatedTimeMs();
+		CMOS_SeedEpochFromHost();
+		Bit64s ems = CMOS_GetEmulatedTimeMs();
+		time_t t = (time_t)(ems / 1000);
+		loctime = gmtime(&t);
+		milli = (Bit32u)(ems % 1000);
+	} else {
 #if defined(DB_HAVE_CLOCK_GETTIME) && ! defined(WIN32)
 	struct timespec tp;
 	clock_gettime(CLOCK_REALTIME,&tp);
 	
-	struct tm *loctime;
 	loctime = localtime(&tp.tv_sec);
 	milli = (Bit32u) (tp.tv_nsec / 1000000);
 #else
@@ -531,10 +540,10 @@ static void BIOS_HostTimeSync() {
 	struct timeb timebuffer;
 	ftime(&timebuffer);
 	
-	struct tm *loctime;
 	loctime = localtime (&timebuffer.time);
 	milli = (Bit32u) timebuffer.millitm;
 #endif
+	}
 	/*
 	loctime->tm_hour = 23;
 	loctime->tm_min = 59;

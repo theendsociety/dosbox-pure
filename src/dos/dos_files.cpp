@@ -779,11 +779,21 @@ bool DOS_CreateTempFile(char * const name,Bit16u * entry) {
 	Bit16u olderror=dos.errorcode;
 	dos.errorcode=0;
 	/* add random crap to the end of the name and try to open */
-	srand(static_cast<unsigned int>(time(NULL)));
+	static Bit32u det_temp_seed = 0xADC2B79F5u;
+	if (!C_DBP_DETERMINISTIC_MODE)
+		srand(static_cast<unsigned int>(time(NULL)));
 	do {
 		Bit32u i;
 		for (i=0;i<8;i++) {
-			tempname[i]=(rand()%26)+'A';
+			if (C_DBP_DETERMINISTIC_MODE) {
+				det_temp_seed ^= (det_temp_seed << 13);
+				det_temp_seed ^= (det_temp_seed >> 17);
+				det_temp_seed ^= (det_temp_seed << 5);
+				tempname[i]=(char)('A' + (det_temp_seed % 26));
+			}
+			else {
+				tempname[i]=(char)((rand()%26)+'A');
+			}
 		}
 		tempname[8]=0;
 	} while (DOS_FileExists(name));

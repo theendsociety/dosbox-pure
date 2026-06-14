@@ -75,6 +75,7 @@
 
 // ----- Enabled new features
 #define C_DBP_LIBRETRO
+#define C_DBP_DETERMINISTIC_MODE 1 // can make this a libretro option in the future
 #define C_DBP_CUSTOMTIMING
 #define C_DBP_PAGE_FAULT_QUEUE_WIPE
 #define C_DBP_HAVE_FPATH_NOCASE

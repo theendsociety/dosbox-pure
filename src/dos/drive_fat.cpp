@@ -87,8 +87,19 @@ static void convToDirFile(char *filename, char *filearray) {
 //DBP: Added updating of creation/modification time stamp
 static void fatSetTimeNow(direntry& e, bool isCreate)
 {
-	time_t curtime = ::time(NULL);
-	tm* t = localtime(&curtime);
+	extern Bit32u DBP_GetTicks();
+	time_t curtime;
+	tm* t;
+	if (C_DBP_DETERMINISTIC_MODE)
+	{
+		curtime = (time_t)315532800 + (time_t)(DBP_GetTicks() / 1000); // 1980-01-01 + emulated seconds
+		t = gmtime(&curtime);
+	}
+	else
+	{
+		curtime = ::time(NULL);
+		t = localtime(&curtime);
+	}
 	e.modTime = (t ? DOS_PackTime((Bit16u)t->tm_hour,(Bit16u)t->tm_min,(Bit16u)t->tm_sec) : 0);
 	e.modDate = (t ? DOS_PackDate((Bit16u)(t->tm_year+1900),(Bit16u)(t->tm_mon+1),(Bit16u)t->tm_mday) : 0);
 	if (isCreate) { e.crtTime = e.modTime; e.crtDate = e.modDate; }

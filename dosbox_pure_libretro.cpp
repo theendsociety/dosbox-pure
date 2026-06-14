@@ -652,6 +652,9 @@ void DBP_SetRealModeCycles()
 
 static int DBP_NeedFrameSkip(bool in_emulation)
 {
+	if (C_DBP_DETERMINISTIC_MODE) {
+		return 0; // never skip frames
+	}
 	float run_rate = dbp_throttle.rate, emu_rate = render.src.fps;
 	if (run_rate == 0)
 	{
@@ -1325,6 +1328,12 @@ void DBP_Crash(const char* msg)
 
 Bit32u DBP_GetTicks()
 {
+	if (C_DBP_DETERMINISTIC_MODE && dbp_state != DBPSTATE_BOOT)
+	{
+		double fps = DBP_GetFPS();
+		if (fps > 0.001)
+			return (Bit32u)(((double)dbp_framecount * 1000.0 / fps) + 0.5);
+	}
 	return (Bit32u)((time_cb() - dbp_boot_time) / 1000);
 }
 
@@ -2423,6 +2432,11 @@ static bool check_variables()
 
 	dbp_auto_target = (1.0f * (cycles_numeric ? 1.0f : (float)atof(DBP_Option::Get(DBP_Option::cycle_limit)))) - 0.0075f; // was - 0.01f
 
+	if (C_DBP_DETERMINISTIC_MODE)
+	{
+		CPU_CycleAutoAdjust = false;
+	}
+
 	bool cpu_core_changed = false;
 	const char* cpu_core = ((DOSBox_Boot && DBP_Option::Get(DBP_Option::bootos_forcenormal, &cpu_core_changed)[0] == 't') ? "normal" : DBP_Option::Get(DBP_Option::cpu_core, &cpu_core_changed));
 	DBP_Option::Apply(sec_cpu, "core", cpu_core, false, false, cpu_core_changed);
@@ -3442,11 +3456,15 @@ void retro_run(void)
 		else
 			dbp_throttle = { RETRO_THROTTLE_NONE, (float)av_info.timing.fps };
 	}
+	if (C_DBP_DETERMINISTIC_MODE)
+	{
+		dbp_throttle = { RETRO_THROTTLE_NONE, (float)av_info.timing.fps };
+	}
 
 	static Bit8u fpsboost_count = 0, last_fpsboost = 1;
 	Bit8u next_fpsboost = 1, fpsboost = 1;
 	extern bool dbp_net_connected;
-	if (dbp_net_connected)
+	if (dbp_net_connected && !C_DBP_DETERMINISTIC_MODE)
 	{
 		// Increase the rate retro_run is called during multiplayer. This can significantly improve network performance for games running in lock-step by giving the frontend more chances to send and receive packets.
 		fpsboost = ((dbp_throttle.mode == RETRO_THROTTLE_NONE && dbp_throttle.rate > (av_info.timing.fps * 1.5)) ? (int)(dbp_throttle.rate / av_info.timing.fps + .499) : 1);
@@ -3610,7 +3628,7 @@ void retro_run(void)
 		}
 	}
 
-	bool skip_emulate = (fpsboost > 1 && (((fpsboost_count++)%fpsboost)!=0)) || DBP_NeedFrameSkip(false);
+	bool skip_emulate = (!C_DBP_DETERMINISTIC_MODE && ((fpsboost > 1 && (((fpsboost_count++)%fpsboost)!=0)) || DBP_NeedFrameSkip(false)));
 	DBP_ThreadControl(skip_emulate ? TCM_PAUSE_FRAME : TCM_FINISH_FRAME);
 
 	Bit32u tpfActual = 0, tpfTarget = 0, tpfDraws = 0;

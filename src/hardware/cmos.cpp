@@ -48,6 +48,16 @@ static struct {
 	bool update_ended;
 } cmos;
 
+// deterministic clock for sync
+// starts at 1994-01-01 00:00:00 UTC but can set any date
+#define CMOS_DETERMINISTIC_EPOCH_MS ((Bit64s)757382400 * 1000)
+
+void CMOS_SeedEpochFromHost() { }
+
+Bit64s CMOS_GetEmulatedTimeMs() {
+	return CMOS_DETERMINISTIC_EPOCH_MS + (Bit64s)PIC_FullIndex();
+}
+
 static void cmos_timerevent(Bitu /*val*/) {
 	if (cmos.timer.acknowledged) {
 		cmos.timer.acknowledged = false;
@@ -132,11 +142,17 @@ static Bitu cmos_readreg(Bitu /*port*/,Bitu /*iolen*/) {
 	Bit8u hdparm;
 	time_t curtime;
 	struct tm *loctime;
-	/* Get the current time. */
-	curtime = time (NULL);
+	if (C_DBP_DETERMINISTIC_MODE) {
+		CMOS_SeedEpochFromHost();
+		curtime = (time_t)(CMOS_GetEmulatedTimeMs() / 1000);
+		loctime = gmtime (&curtime);
+	} else {
+		/* Get the current time. */
+		curtime = time (NULL);
 
-	/* Convert it to local time representation. */
-	loctime = localtime (&curtime);
+		/* Convert it to local time representation. */
+		loctime = localtime (&curtime);
+	}
 
 	switch (cmos.reg) {
 	case 0x00:		/* Seconds */
